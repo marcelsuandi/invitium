@@ -187,4 +187,4 @@ sebelum commit, dan jangan melewati batas modul — CI akan menolaknya.
 
 ## Lisensi
 
-Hak cipta © 2026. Seluruh hak dilindungi.
+Hak cipta © 2026 MST-INVITIUM. Seluruh hak dilindungi.
