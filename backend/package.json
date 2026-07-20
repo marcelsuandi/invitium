@@ -1,0 +1,30 @@
+{
+  "name": "invitium-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node src/apps/api/main.js",
+    "start:worker": "node src/apps/worker/main.js",
+    "dev": "node --watch src/apps/api/main.js",
+    "migrate": "node tools/migrate.mjs",
+    "guard": "node tools/dependency-guard/check.mjs",
+    "test": "node --test",
+    "verify": "npm run guard && npm run test",
+    "test:unit": "node --test tests/unit/*.test.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "ioredis": "^5.4.1",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.12.0",
+    "pino": "^9.3.2",
+    "pino-http": "^10.2.0",
+    "zod": "^3.23.8"
+  }
+}

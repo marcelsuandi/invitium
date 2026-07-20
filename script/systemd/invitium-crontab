@@ -1,0 +1,15 @@
+# Pasang dengan: crontab -u deploy /opt/invitium/systemd/invitium-crontab
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Backup tiap 6 jam
+0 */6 * * *  /opt/invitium/script/backup-database.sh scheduled >> /opt/invitium/logs/backup.log 2>&1
+
+# Verifikasi pemulihan tiap Minggu 03:00
+0 3 * * 0    /opt/invitium/script/verify-backup.sh >> /opt/invitium/logs/verify.log 2>&1
+
+# Perbarui daftar IP Cloudflare tiap awal bulan
+0 4 1 * *    /opt/invitium/script/update-cloudflare-ips.sh >> /opt/invitium/logs/ops.log 2>&1
+
+# Bersihkan image Docker lama tiap Senin
+0 5 * * 1    docker image prune -af --filter "until=336h" >> /opt/invitium/logs/ops.log 2>&1

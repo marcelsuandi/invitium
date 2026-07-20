@@ -1,0 +1,136 @@
+groups:
+  # ==========================================================
+  # KRITIS — membangunkan orang
+  # ==========================================================
+  - name: invitium-kritis
+    rules:
+      - alert: LayananMati
+        expr: up{job=~"invitium-api|postgres|redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} tidak merespons"
+          runbook: RB-07
+
+      - alert: BackupTerlaluTua
+        # Backup yang diam-diam berhenti berjalan adalah kegagalan
+        # paling umum sekaligus paling mahal.
+        expr: time() - invitium_backup_last_success_timestamp > 28800
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backup terakhir lebih dari 8 jam lalu"
+          runbook: RB-04
+
+      - alert: DiskHampirPenuh
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.15
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Sisa disk di bawah 15%"
+
+      - alert: OutboxTertahan
+        expr: invitium_outbox_unpublished_age_seconds > 60
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Publikasi outbox tertunda lebih dari 60 detik"
+          runbook: RB-06
+
+      - alert: SelisihRekonsiliasi
+        expr: invitium_reconciliation_variance_amount != 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Rekonsiliasi keuangan menemukan selisih"
+          runbook: RB-04
+
+      - alert: TingkatKesalahanTinggi
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.05
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Lebih dari 5% permintaan gagal"
+
+  # ==========================================================
+  # HARI-H — ambang diperketat saat ada event pelanggan
+  # ==========================================================
+  - name: invitium-hari-h
+    rules:
+      - alert: PerangkatCheckinTidakSinkron
+        expr: invitium_checkin_device_seconds_since_sync > 1800 and on() invitium_active_events > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Perangkat check-in tidak sinkron > 30 menit saat event berlangsung"
+          runbook: RB-03
+
+      - alert: LatensiTinggiSaatEventAktif
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) > 1 and on() invitium_active_events > 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Latensi p95 di atas 1 detik saat ada event berlangsung"
+
+  # ==========================================================
+  # PERINGATAN — tiket, bukan panggilan darurat
+  # ==========================================================
+  - name: invitium-peringatan
+    rules:
+      - alert: VerifikasiBackupGagal
+        expr: time() - invitium_backup_verify_last_success_timestamp > 864000
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pemulihan backup belum diverifikasi selama 10 hari"
+
+      - alert: AntreanSuratMatiBertambah
+        expr: increase(invitium_dead_letter_total[1h]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ada pekerjaan masuk antrean surat mati"
+          runbook: RB-05
+
+      - alert: TingkatKirimUndanganTurun
+        expr: rate(invitium_invitation_delivered_total[30m]) / rate(invitium_invitation_dispatched_total[30m]) < 0.9
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tingkat keberhasilan pengiriman undangan di bawah 90%"
+          runbook: RB-02
+
+      - alert: SertifikatSSLSegeraKedaluwarsa
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sertifikat SSL kedaluwarsa dalam kurang dari 14 hari"
+
+      - alert: MemoriKontainerHampirBatas
+        expr: container_memory_usage_bytes / container_spec_memory_limit_bytes > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.name }} memakai lebih dari 90% batas memori"
+
+      - alert: KoneksiPostgresHampirPenuh
+        expr: sum(pg_stat_activity_count) / sum(pg_settings_max_connections) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Koneksi PostgreSQL di atas 80% kapasitas"

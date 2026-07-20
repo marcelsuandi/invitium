@@ -1,0 +1,33 @@
+server {
+    listen 80;
+    server_name ops.${DOMAIN};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ops.${DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+
+    include snippets/ssl.conf;
+    include snippets/security-headers.conf;
+    include snippets/cloudflare-realip.conf;
+
+    # Grafana tidak dijalankan di dalam jaringan compose yang sama secara default;
+    # host.docker.internal diarahkan lewat extra_hosts bila diperlukan.
+    location / {
+        proxy_pass http://grafana:3000;
+        include snippets/proxy-common.conf;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}

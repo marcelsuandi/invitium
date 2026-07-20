@@ -1,0 +1,27 @@
+# Dependensi
+node_modules/
+.npm/
+
+# Build
+dist/
+build/
+
+# Rahasia — TIDAK PERNAH masuk repositori
+.env
+.env.*
+!.env.example
+.secrets/
+
+# Runtime
+backups/
+logs/
+certbot/
+nginx/html/maintenance.on
+nginx/templates/*.off
+
+# Perkakas
+.DS_Store
+*.log
+coverage/
+.vscode/
+.idea/

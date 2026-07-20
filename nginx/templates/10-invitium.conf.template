@@ -1,0 +1,126 @@
+upstream invitium_api {
+    server api:3000 max_fails=3 fail_timeout=15s;
+    keepalive 32;
+}
+
+upstream invitium_web {
+    server web:80 max_fails=3 fail_timeout=15s;
+    keepalive 16;
+}
+
+# Menolak permintaan yang datang langsung ke IP asal.
+# Tanpa ini, Cloudflare dapat dilewati begitu IP server diketahui.
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    include snippets/ssl.conf;
+
+    return 444;
+}
+
+server {
+    listen 80;
+    server_name ${DOMAIN} www.${DOMAIN} api.${DOMAIN};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN} www.${DOMAIN} api.${DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_trusted_certificate /etc/letsencrypt/live/${DOMAIN}/chain.pem;
+
+    include snippets/ssl.conf;
+    include snippets/security-headers.conf;
+    include snippets/cloudflare-realip.conf;
+
+    limit_conn perip 20;
+
+    # Halaman pemeliharaan. Aktifkan dengan: scripts/maintenance.sh on
+    if (-f /usr/share/nginx/html/maintenance.on) {
+        return 503;
+    }
+    error_page 503 @maintenance;
+    location @maintenance {
+        root /usr/share/nginx/html;
+        rewrite ^ /maintenance.html break;
+        internal;
+    }
+
+    # --- Halaman undangan tamu: jalur baca bervolume tertinggi (AD-4) ---
+    location /i/ {
+        limit_req zone=general burst=50 nodelay;
+        proxy_pass http://invitium_api;
+        include snippets/proxy-common.conf;
+
+        proxy_cache invitium_cache;
+        proxy_cache_valid 200 5m;
+        proxy_cache_valid 404 1m;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        proxy_cache_background_update on;
+        proxy_cache_lock on;
+        proxy_cache_key "$scheme$request_method$host$request_uri";
+        add_header X-Cache-Status $upstream_cache_status always;
+    }
+
+    # --- Autentikasi: batas jauh lebih ketat ---
+    location ~ ^/api/v1/auth/(otp|session) {
+        limit_req zone=auth burst=3 nodelay;
+        proxy_pass http://invitium_api;
+        include snippets/proxy-common.conf;
+    }
+
+    # --- API umum ---
+    location /api/ {
+        limit_req zone=general burst=20 nodelay;
+        proxy_pass http://invitium_api;
+        include snippets/proxy-common.conf;
+    }
+
+    # --- Sinkronisasi check-in ---
+    # Batas longgar dan timeout panjang: perangkat mengunggah ratusan
+    # catatan sekaligus setelah 8 jam luring (AD-1).
+    location /sync/ {
+        limit_req zone=general burst=100 nodelay;
+        client_max_body_size 10M;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_pass http://invitium_api;
+        include snippets/proxy-common.conf;
+    }
+
+    location /health/ {
+        access_log off;
+        proxy_pass http://invitium_api;
+        include snippets/proxy-common.conf;
+    }
+
+    # --- Aset ber-hash dari Vite: tidak pernah berubah isinya ---
+    location /assets/ {
+        proxy_pass http://invitium_web;
+        include snippets/proxy-common.conf;
+        expires 1y;
+        add_header Cache-Control "public, immutable" always;
+        access_log off;
+    }
+
+    location / {
+        proxy_pass http://invitium_web;
+        include snippets/proxy-common.conf;
+    }
+}

@@ -1,0 +1,37 @@
+name: invitium-dev
+
+# Pengembangan lokal: hanya infrastruktur.
+# Backend dan frontend dijalankan langsung di host agar hot-reload bekerja
+# dan siklus umpan baliknya cepat — menjalankannya di kontainer saat
+# pengembangan menambah beberapa detik pada setiap perubahan tanpa manfaat.
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: invitium
+      POSTGRES_USER: invitium_migrator
+      POSTGRES_PASSWORD: migrator_password
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invitium_migrator -d invitium"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes:
+      - redisdata_dev:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata_dev:
+  redisdata_dev:

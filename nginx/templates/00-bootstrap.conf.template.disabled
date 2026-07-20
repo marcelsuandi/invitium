@@ -1,0 +1,21 @@
+# Aktifkan HANYA saat menerbitkan sertifikat pertama kali:
+#   mv 00-bootstrap.conf.disabled 00-bootstrap.conf
+#   mv 10-invitium.conf 10-invitium.conf.disabled
+# Setelah sertifikat terbit, kembalikan.
+#
+# Ini menyelesaikan masalah ayam-dan-telur: Nginx tidak bisa memuat blok SSL
+# sebelum sertifikat ada, dan sertifikat tidak bisa terbit tanpa Nginx berjalan.
+
+server {
+    listen 80 default_server;
+    server_name _;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 200 'menunggu sertifikat';
+        add_header Content-Type text/plain;
+    }
+}

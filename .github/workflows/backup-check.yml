@@ -1,0 +1,24 @@
+name: Pemeriksaan backup harian
+
+# Jaring pengaman independen. Bila server mati total, Alertmanager di server
+# itu juga mati — alur ini berjalan di luar server dan tetap memberi tahu.
+on:
+  schedule:
+    - cron: "0 2 * * *"    # 09:00 WIB
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Periksa umur backup terakhir
+        run: |
+          AGE=$(curl -sf -H "Authorization: Bearer ${{ secrets.OPS_TOKEN }}" \
+                https://api.invitium.id/health/backup-age | jq -r '.hours // 999')
+          echo "Umur backup terakhir: ${AGE} jam"
+          if (( $(echo "${AGE} > 8" | bc -l) )); then
+            curl -sf -X POST "${{ secrets.ALERT_WEBHOOK_URL }}" \
+              -H 'content-type: application/json' \
+              -d "{\"text\":\"PERINGATAN: backup Invitium terakhir ${AGE} jam lalu\"}"
+            exit 1
+          fi

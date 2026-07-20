@@ -1,0 +1,23 @@
+# Pasang ke /etc/logrotate.d/invitium
+/opt/invitium/logs/nginx/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 root root
+    sharedscripts
+    postrotate
+        docker compose -f /opt/invitium/docker/compose.prod.yml exec -T nginx nginx -s reopen 2>/dev/null || true
+    endscript
+}
+
+/opt/invitium/logs/*.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    create 0640 deploy deploy
+}
